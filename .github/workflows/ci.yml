@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      run_ui_acceptance:
+        description: Document/trigger UI acceptance (full compose required locally)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+
+      - name: Install server dependencies
+        run: npm ci --prefix server
+
+      - name: Test server
+        run: npm test --prefix server
+
+      - name: Check iOS analyzer syntax
+        run: python3 -m py_compile review-kit/scripts/ios-analyze.py
+
+      - name: Install web dependencies
+        run: npm ci --prefix web
+
+      - name: Test web
+        run: npm test --prefix web
+
+      - name: Build web
+        run: npm run build --prefix web
+
+      - name: Prepare compose env
+        run: |
+          cp .env.example .env
+          sed -i 's/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=ci-placeholder/' .env
+          sed -i 's/^ANDROID_RUNNER_TOKEN=.*/ANDROID_RUNNER_TOKEN=ci-android-token/' .env
+          sed -i 's/^BROWSER_RUNNER_TOKEN=.*/BROWSER_RUNNER_TOKEN=ci-browser-token/' .env
+          sed -i 's/^WEB_RUNNER_TOKEN=.*/WEB_RUNNER_TOKEN=ci-web-token/' .env
+          sed -i 's/^VAULT_MASTER_KEY=.*/VAULT_MASTER_KEY=AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=/' .env
+
+      - name: Validate Compose
+        env:
+          POSTGRES_PASSWORD: ci-placeholder
+        run: docker compose config --quiet
+
+  # Post-compose browser smoke. Requires a running stack and credentials.
+  # Trigger manually: gh workflow run CI -f run_ui_acceptance=true
+  ui-acceptance:
+    if: github.event_name == 'workflow_dispatch' && inputs.run_ui_acceptance == true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Document ui-acceptance
+        run: |
+          echo "Run locally after compose is up:"
+          echo "  UI_BASE_URL=https://127.0.0.1:18443 UI_EMAIL=... UI_PASSWORD=... npm run test:ui-acceptance --prefix web"
+          echo "Script: scripts/ui-acceptance.mjs"

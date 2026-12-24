@@ -1,0 +1,6 @@
+PODS:
+  - Firebase/Core (10.22.0)
+  - Adjust (5.0.0)
+DEPENDENCIES:
+  - Firebase/Core
+  - Adjust

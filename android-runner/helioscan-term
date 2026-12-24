@@ -1,0 +1,92 @@
+#!/opt/venv/bin/python3
+"""Scoped slash-command bridge for the HelioScan interactive terminal."""
+
+import json
+import os
+import shutil
+import sys
+import urllib.error
+import urllib.request
+
+TOOLS = [
+    "adb", "aapt", "aapt2", "apktool", "jadx", "apkanalyzer", "zipalign",
+    "apksigner", "bundletool", "frida", "frida-ps", "objection", "mitmdump",
+    "mitmproxy", "sqlite3", "openssl", "unzip", "curl", "strings", "readelf",
+]
+
+
+def local_tools():
+    for name in TOOLS:
+        path = shutil.which(name)
+        print(f"{name:<14} {path}" if path else f"{name:<14} not installed")
+
+
+def api_urls():
+    raw = os.environ.get("HELIOSCAN_TERMINAL_API", "http://api:3000")
+    return [part.strip().rstrip("/") for part in raw.split(",") if part.strip()]
+
+
+def run_remote(command, args):
+    token = os.environ.get("HELIOSCAN_TERMINAL_TOKEN", "").strip()
+    if not token:
+        print("Terminal command token is not available.", file=sys.stderr)
+        return 1
+    payload = json.dumps({"command": command, "args": args}).encode("utf-8")
+    last_error = "The HelioScan API is unreachable."
+    for base in api_urls():
+        request = urllib.request.Request(
+            f"{base}/api/terminal/command",
+            data=payload,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Bearer {token}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(request, timeout=620) as response:
+                body = json.loads(response.read().decode("utf-8") or "{}")
+            stdout = str(body.get("stdout") or "")
+            stderr = str(body.get("stderr") or "")
+            if stdout:
+                sys.stdout.write(stdout)
+                if not stdout.endswith("\n"):
+                    sys.stdout.write("\n")
+            if stderr:
+                sys.stderr.write(stderr)
+                if not stderr.endswith("\n"):
+                    sys.stderr.write("\n")
+            try:
+                code = int(body.get("exit_code") or 0)
+            except (TypeError, ValueError):
+                code = 0
+            return code if 0 <= code <= 255 else 1
+        except urllib.error.HTTPError as error:
+            try:
+                body = json.loads(error.read().decode("utf-8") or "{}")
+                message = body.get("error") or f"Request failed ({error.code})."
+            except Exception:
+                message = f"Request failed ({error.code})."
+            print(message, file=sys.stderr)
+            return 1
+        except Exception as error:
+            last_error = f"Could not reach the HelioScan API at {base}: {error}"
+    print(last_error, file=sys.stderr)
+    return 1
+
+
+def main():
+    if len(sys.argv) < 2:
+        print("Usage: helioscan-term /<command> [args...]", file=sys.stderr)
+        return 2
+    raw = str(sys.argv[1] or "").strip()
+    command = raw if raw.startswith("/") else f"/{raw}"
+    args = [str(arg) for arg in sys.argv[2:]]
+    if command.lower() in ("/tools", "/toolbox"):
+        local_tools()
+        return 0
+    return run_remote(command, args)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,16 @@
+{
+  "package": "com.helio.clean",
+  "notes": [
+    "Negative control. None of these modules may confirm a vulnerability. A module that cannot observe a target must report skipped/not_exercised/inconclusive, never not_reproduced without exercised coverage."
+  ],
+  "modules": {
+    "runtime_probe": { "status": ["completed", "inconclusive"], "signals": ["runtime.ready"] },
+    "components": { "status": ["skipped", "completed", "inconclusive", "not_reproduced"], "signals": [] },
+    "storage": { "status": ["skipped", "inconclusive", "not_reproduced"], "signals": [] },
+    "crypto": { "status": ["skipped", "inconclusive", "not_reproduced"], "signals": [] },
+    "logging": { "status": ["inconclusive", "not_reproduced", "skipped"], "signals": [] },
+    "clipboard": { "status": ["inconclusive", "not_reproduced", "skipped"], "signals": [] },
+    "webview": { "status": ["skipped", "inconclusive", "not_reproduced"], "signals": [] },
+    "network": { "status": ["skipped", "inconclusive", "not_reproduced"], "signals": [] }
+  }
+}

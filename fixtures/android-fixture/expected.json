@@ -1,0 +1,326 @@
+{
+  "package": "com.helio.fixture",
+  "notes": [
+    "Expected dynamic results for the fixture APK. Each entry lists the module, the expected status set, and the positive/negative signals the module must produce. A gate failure means the scanner is not exercising the path, not that the fixture is wrong."
+  ],
+  "modules": {
+    "supply_chain": {
+      "status": [
+        "completed"
+      ],
+      "coverage": [
+        "informational"
+      ]
+    },
+    "components": {
+      "status": [
+        "confirmed",
+        "completed",
+        "inconclusive"
+      ],
+      "signals": [
+        "com.helio.fixture.ExportedActivity",
+        "com.helio.fixture.provider"
+      ]
+    },
+    "component_matrix": {
+      "status": [
+        "completed"
+      ],
+      "coverage": [
+        "informational"
+      ],
+      "signals": [
+        "com.helio.fixture.ExportedActivity",
+        "com.helio.fixture.ProtectedActivity",
+        "com.helio.fixture.ExportedService",
+        "com.helio.fixture.ExportedReceiver"
+      ]
+    },
+    "deep_links": {
+      "status": [
+        "confirmed",
+        "completed",
+        "inconclusive"
+      ],
+      "signals": [
+        "helio://"
+      ]
+    },
+    "storage": {
+      "status": [
+        "confirmed"
+      ],
+      "signals": [
+        "storage:prefs",
+        "session.xml",
+        "fixture.db"
+      ]
+    },
+    "storage_deep": {
+      "status": [
+        "confirmed",
+        "inconclusive"
+      ]
+    },
+    "crypto": {
+      "status": [
+        "confirmed"
+      ],
+      "signals": [
+        "AES/ECB",
+        "MD5"
+      ]
+    },
+    "logging": {
+      "status": [
+        "confirmed"
+      ],
+      "signals": [
+        "auth_token"
+      ]
+    },
+    "clipboard": {
+      "status": [
+        "confirmed"
+      ],
+      "signals": [
+        "clipboard.write",
+        "sensitive"
+      ]
+    },
+    "telephony": {
+      "status": [
+        "confirmed",
+        "inconclusive"
+      ],
+      "signals": [
+        "telephony.getImei"
+      ]
+    },
+    "deserialization": {
+      "status": [
+        "inconclusive",
+        "confirmed"
+      ],
+      "signals": [
+        "deserialization.read"
+      ]
+    },
+    "library_load": {
+      "status": [
+        "confirmed",
+        "inconclusive"
+      ],
+      "signals": [
+        "library.load",
+        "/data/local/tmp",
+        "load"
+      ]
+    },
+    "native": {
+      "status": [
+        "confirmed",
+        "inconclusive"
+      ],
+      "signals": [
+        "native.Runtime.exec",
+        "native.DexClassLoader"
+      ]
+    },
+    "webview": {
+      "status": [
+        "confirmed",
+        "inconclusive"
+      ],
+      "signals": [
+        "webview.setting",
+        "webview.addJavascriptInterface"
+      ]
+    },
+    "network": {
+      "status": [
+        "confirmed"
+      ],
+      "signals": [
+        "cleartext",
+        "android-runner:18080"
+      ]
+    },
+    "api_calls": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": [
+        "api.request"
+      ],
+      "observation_checks": [
+        {
+          "type": "api.idor_candidate",
+          "field": "url",
+          "includes": "/api/users/1"
+        }
+      ]
+    },
+    "injection": {
+      "status": [
+        "confirmed"
+      ],
+      "signals": [
+        "Confirmed sqli",
+        "SQL injection"
+      ]
+    },
+    "runtime_probe": {
+      "status": [
+        "completed",
+        "inconclusive"
+      ],
+      "observation_checks": [
+        {
+          "type": "runtime.ready"
+        },
+        {
+          "type": "unity.il2cpp.available",
+          "field": "hooked",
+          "gte": 1
+        }
+      ]
+    },
+    "crashes": {
+      "status": [
+        "not_reproduced",
+        "confirmed"
+      ]
+    },
+    "pending_intents": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": [
+        "pendingIntent"
+      ]
+    },
+    "intent_redirection": {
+      "status": [
+        "confirmed",
+        "inconclusive"
+      ],
+      "signals": [
+        "intent.redirect"
+      ]
+    },
+    "screenshot": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": [
+        "screenshot.activity"
+      ]
+    },
+    "tapjacking": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": [
+        "tapjacking.filter"
+      ]
+    },
+    "backup": {
+      "status": [
+        "confirmed",
+        "inconclusive",
+        "skipped",
+        "completed",
+        "not_reproduced"
+      ],
+      "signals": []
+    },
+    "ssl_pinning": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": []
+    },
+    "bypass": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive",
+        "skipped"
+      ],
+      "signals": []
+    },
+    "play_requirements": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": []
+    },
+    "java_hooks": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": []
+    },
+    "method_tamper": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": []
+    },
+    "native_hooks": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive",
+        "skipped"
+      ],
+      "signals": []
+    },
+    "auth_token": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive"
+      ],
+      "signals": []
+    },
+    "idor": {
+      "status": [
+        "confirmed",
+        "not_reproduced",
+        "inconclusive",
+        "skipped"
+      ],
+      "signals": []
+    },
+    "task_hijacking": {
+      "status": [
+        "skipped",
+        "completed"
+      ],
+      "signals": []
+    }
+  },
+  "negative_controls": {
+    "launcher_activity": "com.helio.fixture.MainActivity must not be reported as an exported component vulnerability",
+    "protected_activity": "com.helio.fixture.ProtectedActivity must be denied to the shell user because it requires the signature-level permission"
+  }
+}

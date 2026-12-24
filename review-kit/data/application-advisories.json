@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "advisories": [
+    {
+      "id": "CVE-2026-66877",
+      "product": "gitea",
+      "aliases": [
+        "gitea",
+        "gitea/gitea",
+        "gitea.dev",
+        "code.gitea.io/gitea",
+        "gitea-main"
+      ],
+      "ecosystem": "Go",
+      "package": "code.gitea.io/gitea",
+      "affected": "<=1.27.2",
+      "fixed": "1.27.3",
+      "severity": "high",
+      "title": "Fork PR approval boundary bypass via job-level concurrency",
+      "impact": "Gitea 1.27.2 and earlier can advance an unapproved fork pull request job to a runner through job-level concurrency cancellation and re-emission. Approval is represented as blocked job status, but the job resolver advances the re-emitted sibling job without re-checking the approval decision.",
+      "recommendation": "Upgrade to Gitea 1.27.3 or later. Until then, disable job-level concurrency for fork pull requests or require manual approval for every workflow run from a fork.",
+      "references": [
+        "https://klydz.net/post.php?slug=breaking-giteas-fork-pr-approval-boundary-job-level-concurrency-to-unreviewed-runner-execution-cve-2026-66877"
+      ],
+      "cwe": "CWE-863"
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "framework": "react-native",
+  "package": "dev.mateusznowak.demodulate",
+  "modules": {
+    "runtime_probe": {
+      "status": [
+        "completed",
+        "inconclusive"
+      ],
+      "observation_checks": [
+        {
+          "type": "runtime.ready"
+        },
+        {
+          "type": "runtime.module",
+          "field": "name",
+          "includes": "libreactnative"
+        },
+        {
+          "type": "react-native.adapter.available",
+          "field": "available",
+          "equals": true
+        },
+        {
+          "type": "react-native.engine.available",
+          "field": "exports",
+          "gte": 1
+        },
+        {
+          "type": "react-native.bridge.callFunction"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.helio.fixture"
+    android:versionCode="1"
+    android:versionName="1.0">
+
+    <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="34" />
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
+    <permission
+        android:name="com.helio.fixture.permission.PROTECTED"
+        android:protectionLevel="signature" />
+
+    <application
+        android:label="Helio Fixture"
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:usesCleartextTraffic="true"
+        android:debuggable="true"
+        android:theme="@android:style/Theme.Material.Light">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ExportedActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="helio" android:host="open" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".ProtectedActivity"
+            android:exported="true"
+            android:permission="com.helio.fixture.permission.PROTECTED" />
+
+        <activity
+            android:name=".WebViewActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.Material.Light">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="helio" android:host="webview" />
+            </intent-filter>
+        </activity>
+
+        <activity
+            android:name=".LoginActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Material.Light" />
+
+        <service
+            android:name=".ExportedService"
+            android:exported="true" />
+
+        <receiver
+            android:name=".ExportedReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.helio.fixture.PING" />
+            </intent-filter>
+        </receiver>
+
+        <provider
+            android:name=".LeakyProvider"
+            android:authorities="com.helio.fixture.provider"
+            android:exported="true"
+            android:grantUriPermissions="true" />
+
+        <provider
+            android:name=".FixtureFileProvider"
+            android:authorities="com.helio.fixture.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>
+</manifest>

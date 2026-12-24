@@ -1,0 +1,29 @@
+{
+  "name": "helio-scan-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Standalone static code review web application",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "dev": "node --watch src/index.js",
+    "test": "node --test test/*.test.mjs",
+    "test:ai-detection": "RUN_AI_DETECTION=1 node --test test/ai-detection.test.mjs",
+    "test:ui-acceptance": "node ../scripts/ui-acceptance.mjs"
+  },
+  "dependencies": {
+    "@babel/parser": "^7.29.13",
+    "dockerode": "^5.0.1",
+    "dotenv": "^16.6.1",
+    "express": "^4.22.3",
+    "express-rate-limit": "^7.5.1",
+    "multer": "^2.5.0",
+    "pg": "^8.23.1",
+    "ws": "^8.23.4",
+    "yaml": "^2.9.1",
+    "yauzl": "^3.4.0"
+  }
+}

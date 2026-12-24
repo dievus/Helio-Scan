@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "actions": [
+    {
+      "id": "CVE-2025-30066",
+      "action": "tj-actions/changed-files",
+      "affected": ">=35.0.0 <46.0.1",
+      "fixed": "46.0.1",
+      "severity": "critical",
+      "title": "tj-actions/changed-files compromised release tags",
+      "impact": "Malicious commits were published under multiple action tags. Workflows that referenced a mutable tag executed attacker-controlled code with access to repository secrets and the workflow token.",
+      "recommendation": "Pin the action to the fixed commit SHA, rotate every secret exposed to affected workflows, and review workflow run logs for unexpected commands.",
+      "references": [
+        "https://github.com/advisories/GHSA-mcph-m25j-8j63"
+      ]
+    }
+  ]
+}

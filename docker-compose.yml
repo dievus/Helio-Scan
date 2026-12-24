@@ -1,0 +1,351 @@
+name: ${COMPOSE_PROJECT_NAME:-helio-scan}
+
+x-server: &server
+  build:
+    context: .
+    dockerfile: server/Dockerfile
+    args:
+      OPENCODE_VERSION: ${OPENCODE_VERSION:-2.2.5}
+      OSV_SCANNER_VERSION: ${OSV_SCANNER_VERSION:-2.7.0}
+      GO_VERSION: ${GO_VERSION:-1.24.4}
+  image: ${HELIOSCAN_SERVER_IMAGE:-helio-scan-server:local}
+  env_file:
+    - .env
+  environment: &server-environment
+    HOME: /home/node
+    TMPDIR: /tmp
+    NPM_CONFIG_CACHE: /tmp/npm-cache
+    PIP_CACHE_DIR: /tmp/pip-cache
+    PIP_NO_CACHE_DIR: "1"
+    PYTHONDONTWRITEBYTECODE: "1"
+    DATABASE_URL: postgres://${POSTGRES_USER:-helioscan}:${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-helioscan}
+    DATABASE_SSL: "false"
+    DYNAMIC_TARGET_REMAP: "1"
+    DYNAMIC_VERIFY_INSECURE_TLS: ${DYNAMIC_VERIFY_INSECURE_TLS:-true}
+    WEB_SCAN_INSECURE_TLS: ${WEB_SCAN_INSECURE_TLS:-true}
+    ANDROID_DEVICE_MODE: ${ANDROID_DEVICE_MODE:-emulator}
+    ANDROID_PLAYSTORE_API_LEVEL: ${ANDROID_PLAYSTORE_API_LEVEL:-34}
+    ANDROID_EXTERNAL_SERIAL: ${ANDROID_EXTERNAL_SERIAL:-}
+    ANDROID_EXTERNAL_ADB_ADDRESS: ${ANDROID_EXTERNAL_ADB_ADDRESS:-}
+    ANDROID_EXTERNAL_ADB_SERVER: ${ANDROID_EXTERNAL_ADB_SERVER:-}
+    ANDROID_COLLABORATOR_PORT: ${ANDROID_COLLABORATOR_PORT:-8899}
+    # 32k leaves room for APK facts + sample + JSON on 7B–9B local models.
+    # Override down to 16384 on smaller GPUs.
+    OLLAMA_NUM_CTX: ${OLLAMA_NUM_CTX:-16384}
+    OLLAMA_PROMPT_RESERVE_TOKENS: ${OLLAMA_PROMPT_RESERVE_TOKENS:-4096}
+    REVIEW_LOG_LIMIT: ${REVIEW_LOG_LIMIT:-20000}
+  read_only: true
+  tmpfs:
+    - /tmp:size=2g
+  security_opt:
+    - no-new-privileges:true
+  cap_drop:
+    - ALL
+  restart: unless-stopped
+
+x-opencode-environment: &opencode-environment
+  OPENCODE_AUTH_FILE: /run/secrets/opencode-auth.json
+  OPENCODE_API_KEY: ${OPENCODE_API_KEY:-}
+  REVIEW_AGENT: ${REVIEW_AGENT:-plan}
+  REVIEW_MODEL: ${REVIEW_MODEL:-}
+  OPENCODE_TIMEOUT_MS: ${OPENCODE_TIMEOUT_MS:-1200000}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-helioscan}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-helioscan}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-helioscan} -d ${POSTGRES_DB:-helioscan}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  api:
+    <<: *server
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      <<: *server-environment
+      # The worker owns OpenCode credentials and imports them into the shared
+      # volume. The API also reads the secret directly for attack-path planning.
+      SKIP_OPENCODE_IMPORT: "true"
+      OPENCODE_AUTH_FILE: /run/secrets/opencode-auth.json
+      ANDROID_RUNNER_URL: ${ANDROID_RUNNER_URL:-http://android-runner:8080}
+      ANDROID_RUNNER_TOKEN: ${ANDROID_RUNNER_TOKEN:-}
+      ANDROID_API_LEVEL: ${ANDROID_API_LEVEL:-34}
+      ANDROID_ADB_BIND: ${ANDROID_ADB_BIND:-127.0.0.1}
+      ANDROID_RUNNER_TIMEOUT_MS: ${ANDROID_RUNNER_TIMEOUT_MS:-1200000}
+      BROWSER_RUNNER_URL: ${BROWSER_RUNNER_URL:-http://browser-runner:8080}
+      BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:-}
+      WEB_RUNNER_URL: ${WEB_RUNNER_URL:-http://web-runner:8080}
+      WEB_RUNNER_TOKEN: ${WEB_RUNNER_TOKEN:-}
+      WEB_SCAN_TIMEOUT_MS: ${WEB_SCAN_TIMEOUT_MS:-300000}
+      WEB_SCAN_MAX_REQUESTS: ${WEB_SCAN_MAX_REQUESTS:-300}
+      WEB_SCAN_ALLOWED_HOSTS: ${WEB_SCAN_ALLOWED_HOSTS:-}
+      BROWSER_RUNNER_TIMEOUT_MS: ${BROWSER_RUNNER_TIMEOUT_MS:-300000}
+      ANDROID_CPUS: ${ANDROID_CPUS:-2}
+      ANDROID_MEM_LIMIT: ${ANDROID_MEM_LIMIT:-5g}
+      ANDROID_RUNNER_POOL_SIZE: ${ANDROID_RUNNER_POOL_SIZE:-1}
+      ANDROID_WARM_POOL_SIZE: ${ANDROID_WARM_POOL_SIZE:-0}
+      ANDROID_SNAPSHOT_NAME: ${ANDROID_SNAPSHOT_NAME:-default_boot}
+      ANDROID_SNAPSHOT_EXCLUDE_API_LEVELS: ${ANDROID_SNAPSHOT_EXCLUDE_API_LEVELS:-24,26}
+      ANDROID_RUNNER_NAME_PREFIX: ${ANDROID_RUNNER_NAME_PREFIX:-helio-scan-android}
+      ANDROID_GOLDEN_VOLUME_PREFIX: ${ANDROID_GOLDEN_VOLUME_PREFIX:-helio-scan-android-golden}
+      ANDROID_GOLDEN_API_LEVELS: ${ANDROID_GOLDEN_API_LEVELS:-34}
+      ANDROID_GOLDEN_PLAYSTORE: ${ANDROID_GOLDEN_PLAYSTORE:-false}
+      ANDROID_GOLDEN_PREWARM: ${ANDROID_GOLDEN_PREWARM:-false}
+      ANDROID_RUNNER_IDLE_CONTAINER_MS: ${ANDROID_RUNNER_IDLE_CONTAINER_MS:-900000}
+      PLAYGROUND_IMAGE: ${PLAYGROUND_IMAGE:-helio-scan-android-runner}
+      PLAYGROUND_NAME_PREFIX: ${PLAYGROUND_NAME_PREFIX:-helio-scan-playground}
+      PLAYGROUND_MAX_DEVICES: ${PLAYGROUND_MAX_DEVICES:-1}
+      PLAYGROUND_MEMORY_BYTES: ${PLAYGROUND_MEMORY_BYTES:-2147483648}
+      PLAYGROUND_CPUS: ${PLAYGROUND_CPUS:-1}
+      PLAYGROUND_IDLE_STOP_MS: ${PLAYGROUND_IDLE_STOP_MS:-300000}
+      PLAYGROUND_TTL_MS: ${PLAYGROUND_TTL_MS:-1800000}
+      PLAYGROUND_NETWORK: ${PLAYGROUND_NETWORK:-helio-scan-playground}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    group_add:
+      - "${DOCKER_GID:-0}"
+    volumes:
+      - review_data:/app/data
+      - review_workspaces:/app/workspaces
+      - opencode_state:/home/node/.local/share/opencode
+      - opencode_local_state:/home/node/.local/state/opencode
+      - opencode_config:/home/node/.config/opencode
+      - opencode_cache:/home/node/.cache
+      - /var/run/docker.sock:/var/run/docker.sock
+    secrets:
+      - source: opencode-auth
+        target: opencode-auth.json
+    networks:
+      - default
+      - playground
+    mem_limit: ${API_MEM_LIMIT:-2g}
+    cpus: ${API_CPUS:-2}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+  worker:
+    <<: *server
+    command: ["node", "src/worker.js"]
+    environment:
+      <<: [*server-environment, *opencode-environment]
+      WORKER_SHUTDOWN_GRACE_MS: ${WORKER_SHUTDOWN_GRACE_MS:-15000}
+      REVIEW_RUNNER: ${REVIEW_RUNNER:-docker}
+      SCAN_NETWORK: ${SCAN_NETWORK:-helio-scan-scan}
+      ANDROID_ADB_BIND: ${ANDROID_ADB_BIND:-127.0.0.1}
+      SCAN_IMAGE: ${SCAN_IMAGE:-helio-scan-server:local}
+      DOCKER_SOCKET: /var/run/docker.sock
+      SCAN_MEMORY_BYTES: ${SCAN_MEMORY_BYTES:-2147483648}
+      SCAN_CPUS: ${SCAN_CPUS:-2}
+      SCAN_PIDS: ${SCAN_PIDS:-512}
+    volumes:
+      - review_data:/app/data
+      - review_workspaces:/app/workspaces
+      - opencode_state:/home/node/.local/share/opencode
+      - opencode_local_state:/home/node/.local/state/opencode
+      - opencode_config:/home/node/.config/opencode
+      - opencode_cache:/home/node/.cache
+      - /var/run/docker.sock:/var/run/docker.sock
+    group_add:
+      - "${DOCKER_GID:-0}"
+    mem_limit: ${WORKER_MEM_LIMIT:-2g}
+    cpus: ${WORKER_CPUS:-2}
+    stop_grace_period: ${WORKER_STOP_GRACE_SECONDS:-45}s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
+    secrets:
+      - source: opencode-auth
+        target: opencode-auth.json
+    networks:
+      default: {}
+      scan:
+        aliases:
+          - review-broker
+
+  android-runner:
+    profiles: ["android"]
+    image: ${ANDROID_RUNNER_IMAGE:-helio-scan-android-runner}
+    build:
+      context: ./android-runner
+      args:
+        ANDROID_API_LEVEL: ${ANDROID_API_LEVEL:-34}
+        ANDROID_PLAYSTORE_API_LEVEL: ${ANDROID_PLAYSTORE_API_LEVEL:-34}
+    environment:
+      ANDROID_API_LEVEL: ${ANDROID_API_LEVEL:-34}
+      ANDROID_PLAYSTORE_API_LEVEL: ${ANDROID_PLAYSTORE_API_LEVEL:-34}
+      ANDROID_DEVICE_MODE: ${ANDROID_DEVICE_MODE:-emulator}
+      ANDROID_PLAYSTORE_AVD: ${ANDROID_PLAYSTORE_AVD:-}
+      ANDROID_PLAYSTORE_ADB_PORT: ${ANDROID_PLAYSTORE_ADB_PORT:-5567}
+      ANDROID_EXTERNAL_SERIAL: ${ANDROID_EXTERNAL_SERIAL:-}
+      ANDROID_EXTERNAL_ADB_ADDRESS: ${ANDROID_EXTERNAL_ADB_ADDRESS:-}
+      ANDROID_EXTERNAL_ADB_SERVER: ${ANDROID_EXTERNAL_ADB_SERVER:-}
+      ANDROID_EXTERNAL_ALLOW_ROOT: ${ANDROID_EXTERNAL_ALLOW_ROOT:-false}
+      ANDROID_DISABLE_ROOT: ${ANDROID_DISABLE_ROOT:-0}
+      ANDROID_COLLABORATOR_PORT: ${ANDROID_COLLABORATOR_PORT:-8899}
+      ANDROID_MITM_HOST: ${ANDROID_MITM_HOST:-10.0.2.2}
+      ANDROID_MITM_PORT: ${ANDROID_MITM_PORT:-8898}
+      ANDROID_RUNNER_TOKEN: ${ANDROID_RUNNER_TOKEN:-}
+      ANDROID_BOOT_TIMEOUT_MS: ${ANDROID_BOOT_TIMEOUT_MS:-240000}
+      ANDROID_RUN_TIMEOUT_MS: ${ANDROID_RUN_TIMEOUT_MS:-600000}
+      ANDROID_IDLE_STOP_MS: ${ANDROID_IDLE_STOP_MS:-180000}
+      ANDROID_PLAYSTORE_IDLE_STOP_MS: ${ANDROID_PLAYSTORE_IDLE_STOP_MS:-1800000}
+      ANDROID_EMULATOR_CORES: ${ANDROID_EMULATOR_CORES:-2}
+      ANDROID_SCREENSHOTS: ${ANDROID_SCREENSHOTS:-false}
+      ANDROID_ALLOW_UNRESTRICTED_EXEC: ${ANDROID_ALLOW_UNRESTRICTED_EXEC:-false}
+      ANDROID_ARM64_TRANSLATOR_PATCH: ${ANDROID_ARM64_TRANSLATOR_PATCH:-true}
+      MITM_IGNORE_HOSTS: ${MITM_IGNORE_HOSTS:-doubleclick.net,googleadservices.com,googlesyndication.com,google-analytics.com,googletagmanager.com,adservice.google.com,app-measurement.com,crashlytics.com,ads.facebook.com}
+    ports:
+      - "127.0.0.1:${ANDROID_PLAYSTORE_ADB_PORT:-5567}:5556"
+      - "${ANDROID_MITM_BIND:-127.0.0.1}:${ANDROID_MITM_PORT:-8898}:8888"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - review_data:/data
+      - android_avd:/root/.android
+    devices:
+      - /dev/kvm
+    shm_size: 1g
+    mem_limit: ${ANDROID_MEM_LIMIT:-5g}
+    cpus: ${ANDROID_CPUS:-2}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  browser-runner:
+    build:
+      context: ./browser-runner
+    environment:
+      BROWSER_RUNNER_TOKEN: ${BROWSER_RUNNER_TOKEN:-}
+      BROWSER_STEP_TIMEOUT_MS: ${BROWSER_STEP_TIMEOUT_MS:-15000}
+      BROWSER_IDLE_STOP_MS: ${BROWSER_IDLE_STOP_MS:-600000}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - review_data:/data
+    shm_size: 1g
+    mem_limit: ${BROWSER_MEM_LIMIT:-1g}
+    cpus: ${BROWSER_CPUS:-1}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  web-runner:
+    build:
+      context: .
+      dockerfile: web-runner/Dockerfile
+      args:
+        WEB_RUNNER_BASE: ${WEB_RUNNER_BASE:-mcr.microsoft.com/playwright:v1.49.1-jammy}
+    environment:
+      PORT: 8080
+      WEB_RUNNER_TOKEN: ${WEB_RUNNER_TOKEN:-}
+      WEB_RUNNER_TOOLS: nuclei,ffuf,playwright
+      WEB_SCAN_INSECURE_TLS: ${WEB_SCAN_INSECURE_TLS:-true}
+      WEB_PROXY_PORT_START: ${WEB_PROXY_PORT_START:-19300}
+      WEB_PROXY_PORT_END: ${WEB_PROXY_PORT_END:-19320}
+    ports:
+      - "127.0.0.1:${WEB_PROXY_PORT_START:-19300}-${WEB_PROXY_PORT_END:-19320}:${WEB_PROXY_PORT_START:-19300}-${WEB_PROXY_PORT_END:-19320}"
+    volumes:
+      - review_data:/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    mem_limit: ${WEB_RUNNER_MEM_LIMIT:-1g}
+    cpus: ${WEB_RUNNER_CPUS:-1}
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
+    ports:
+      - "${WEB_BIND_ADDRESS:-127.0.0.1}:${WEB_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ./certs:/etc/nginx/certs:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+  selfheal:
+    image: docker:cli
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./:/project:ro
+    working_dir: /project
+    environment:
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME:-helio-scan}
+      POSTGRES_USER: ${POSTGRES_USER:-helioscan}
+      POSTGRES_DB: ${POSTGRES_DB:-helioscan}
+      HELIOSCAN_SKIP_ANDROID: ${HELIOSCAN_SKIP_ANDROID:-0}
+      HELIOSCAN_SERVER_IMAGE: ${HELIOSCAN_SERVER_IMAGE:-helio-scan-server:local}
+      ANDROID_RUNNER_IMAGE: ${ANDROID_RUNNER_IMAGE:-helio-scan-android-runner}
+    command: ["sh", "/project/scripts/selfheal.sh"]
+
+networks:
+  default: {}
+  scan:
+    name: ${SCAN_NETWORK:-helio-scan-scan}
+  playground:
+    name: ${PLAYGROUND_NETWORK:-helio-scan-playground}
+
+volumes:
+  review_data:
+  review_workspaces:
+  postgres_data:
+  android_avd:
+  opencode_state:
+  opencode_local_state:
+  opencode_config:
+  opencode_cache:
+
+secrets:
+  opencode-auth:
+    file: ${OPENCODE_AUTH_FILE:-./opencode-auth.json}

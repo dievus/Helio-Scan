@@ -1,0 +1,35 @@
+{
+  "framework": "flutter",
+  "package": "de.justquitstudios.fluttermcsweepy",
+  "modules": {
+    "runtime_probe": {
+      "status": [
+        "completed",
+        "inconclusive"
+      ],
+      "observation_checks": [
+        {
+          "type": "runtime.ready"
+        },
+        {
+          "type": "runtime.module",
+          "field": "name",
+          "includes": "libflutter"
+        },
+        {
+          "type": "flutter.channel.available",
+          "field": "hooked",
+          "equals": true
+        },
+        {
+          "type": "flutter.channel.invoke",
+          "field": "channel",
+          "includes": "flutter/"
+        },
+        {
+          "type": "dart.adapter.available"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,46 @@
+# API 36 validation image. The base image already carries the android-36
+# system image; this layer adds the matching platform/build tools and creates
+# the AVD used by the fixture gate.
+FROM helio-scan-android-runner:api36
+
+# The api36 base image predates several runner fixes (external installs,
+# clipboard fresh-spawn, Frida 17 export enumeration). Reuse the current source
+# from the build context so API 36 runs the same code as API 34.
+COPY server.mjs console-argv.mjs logcat.mjs /app/
+COPY lib /app/lib
+COPY helper /app/helper
+COPY frida /app/frida
+COPY mitm-capture.py /app/mitm-capture.py
+
+ENV ANDROID_API_LEVEL=36
+ENV ANDROID_SYSTEM_IMAGE=system-images;android-36;google_apis;x86_64
+ENV ANDROID_AVD_NAME=review_api_36
+
+RUN yes | sdkmanager --licenses >/dev/null \
+  && sdkmanager --install "platforms;android-36" "build-tools;36.0.0" "emulator" \
+  && echo no | avdmanager create avd -n review_api_36 -k "system-images;android-36;google_apis;x86_64" --force \
+  && for cfg in /root/.android/avd/review_api_36.avd/config.ini; do \
+       sed -i -E -e 's/^hw\.lcd\.width[[:space:]]*=.*/hw.lcd.width=720/' \
+              -e 's/^hw\.lcd\.height[[:space:]]*=.*/hw.lcd.height=1280/' \
+              -e 's/^hw\.lcd\.density[[:space:]]*=.*/hw.lcd.density=320/' \
+              -e 's/^hw\.ramSize[[:space:]]*=.*/hw.ramSize=2048M/' "$cfg"; \
+     done \
+  && cp -a /root/.android/avd/review_api_36.avd /opt/android-avd-seed/ \
+  && cp -a /root/.android/avd/review_api_36.ini /opt/android-avd-seed/
+
+# API 36 requires Frida 17. The older api36 base image predates the Frida 16/17
+# split and still has 16.6.6 in /opt/venv, which cannot drive the 17.x
+# frida-server (spawn fails with "need Gadget to attach"). Pin 17 in /opt/venv
+# and keep /opt/venv16 untouched for API < 36.
+RUN /opt/venv/bin/pip install --no-cache-dir --upgrade "frida==17.31.1" frida-tools
+
+# The older api36 base image also ships the Frida 16 server under the 17
+# filename. Replace both server architectures from the current runner image so
+# the 17.x CLI and the on-device server agree.
+COPY --from=helio-scan-android-runner:latest /opt/frida-server-x86_64 /opt/frida-server-x86_64
+COPY --from=helio-scan-android-runner:latest /opt/frida-server-x86 /opt/frida-server-x86
+COPY --from=helio-scan-android-runner:latest /opt/frida-server-x86_64-16 /opt/frida-server-x86_64-16
+COPY --from=helio-scan-android-runner:latest /opt/frida-server-x86-16 /opt/frida-server-x86-16
+RUN chmod 755 /opt/frida-server-x86_64 /opt/frida-server-x86 /opt/frida-server-x86_64-16 /opt/frida-server-x86-16
+
+ENV PATH="/opt/venv/bin:/opt/android-sdk/cmdline-tools/latest/bin:/opt/android-sdk/platform-tools:/opt/android-sdk/build-tools/36.0.0:/opt/android-sdk/emulator:${PATH}"
